@@ -17,3 +17,112 @@ dialog{border:1px solid #a86bea;border-radius:24px;box-shadow:0 18px 80px #000e;
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 .kin-choice .portrait{display:block;width:100%;height:92px;object-fit:cover;border-radius:11px;margin-bottom:5px;box-shadow:0 4px 16px #a65ff139}.kin-frame{width:130px;height:130px;flex:0 0 130px;max-width:none;image-rendering:auto;background-repeat:no-repeat;background-size:650px 130px;animation:kinFrames .85s steps(5) infinite;filter:drop-shadow(0 7px 9px #0009)}.enemy-frame{animation-direction:reverse}.battle-stage .sprite-box:has(.kin-frame){min-height:185px}.battle-stage .sprite-box:has(.kin-frame)::after{content:'✦';position:absolute;bottom:-1px;color:#b776fc;font-size:23px;opacity:.5;animation:glowPulse 1.3s infinite alternate}@keyframes kinFrames{from{background-position:0 0}to{background-position:-650px 0}}@keyframes glowPulse{to{opacity:1;transform:scale(1.3)}}
+
+/* v0.7 — the approved five-Kin animated art replaces placeholder vectors */
+.kin-live{display:block;object-fit:contain;max-width:100%;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 15px 12px rgba(0,0,0,.68)) drop-shadow(0 0 9px rgba(162,89,255,.35))}
+.hero-kin{display:flex;align-items:flex-end;justify-content:center;bottom:-13px;height:100%;max-width:480px;overflow:visible}
+.hero-kin .kin-live{width:100%;max-height:325px;object-position:center bottom;transform:scale(1.17);transform-origin:center bottom}
+.hero-kin .kin-veyra{transform:scale(1.42) translateY(3%)}
+.hero-kin .kin-nyxara{transform:scale(1.29) translateY(2%)}
+.hero-kin .kin-longwei{transform:scale(1.03) translateY(1%)}
+.hero-kin .kin-anukhet{transform:scale(1.03) translateY(2%)}
+.hero-kin .kin-zyphren{transform:scale(1.06) translateY(1%)}
+.hero-kin.feed-anim:before{content:'♥ ✦ ♥';position:absolute;top:23%;left:27%;z-index:5;font-size:28px;color:#ffaddb;text-shadow:0 0 14px #f0a;animation:heartsRise 1.6s ease-out both}
+@keyframes heartsRise{0%{transform:translateY(30px) scale(.65);opacity:0}35%{opacity:1}100%{transform:translateY(-44px) scale(1.25);opacity:0}}
+.sprite-box .battle-kin{width:min(100%,250px);height:190px;object-fit:contain;object-position:center bottom}
+.battle-stage .sprite-box{overflow:visible}
+.battle-stage .sprite-box:has(.battle-kin){min-height:185px}
+.sprite-box.attack-anim .battle-kin{animation:attackKin .55s ease-in-out 1}
+.rival-kin{transform:scaleX(-1)}
+.kin-choice .choice-kin{width:100%;height:98px;object-fit:contain;object-position:center;margin-bottom:6px;border-radius:10px;background:radial-gradient(ellipse,#55347c8a,transparent 80%)}
+.kin-choice:has(.choice-kin){min-height:155px}
+@media(max-width:650px){.hero-kin{right:-9%;width:62%;height:100%;bottom:-3px}.hero-kin .kin-live{max-height:260px}.battle-stage .sprite-box .battle-kin{width:100%;height:125px}.kin-choice .choice-kin{height:83px}.kin-choice:has(.choice-kin){min-height:135px}}
+@media(prefers-reduced-motion:reduce){.hero-kin,.hero-kin.feed-anim,.hero-kin.attack-anim,.sprite-box.attack-anim .battle-kin{animation:none!important}}
+
+/* v0.8 — actual timed attacks, four-form progression browser gallery. */
+.stage-portrait{height:180px;display:grid;place-items:center;position:relative;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse,#5e358870,#130b27 71%)}
+.kin-stage-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:100%;height:100%;isolation:isolate;--form-scale:1}
+.kin-stage-wrap img{display:block;object-fit:contain;max-height:100%;max-width:100%;width:100%;height:100%;transform:scale(var(--form-scale));transform-origin:center center}
+.kin-stage-wrap.stage-1{--form-scale:.67;filter:drop-shadow(0 6px 8px #0009)}
+.kin-stage-wrap.stage-2{--form-scale:.82;filter:drop-shadow(0 9px 12px #4c26d7a0)}
+.kin-stage-wrap.stage-3{--form-scale:1;filter:drop-shadow(0 10px 15px #924cf1a0)}
+.kin-stage-wrap.stage-4{--form-scale:1.12;filter:drop-shadow(0 0 17px #f2cb6bad)}
+.stage-energy{pointer-events:none;position:absolute;top:10%;right:22%;font-size:26px;color:#ad88e0;text-shadow:0 0 12px currentColor;opacity:.4}
+.stage-1 .stage-energy{font-size:13px;color:#8adfdc}.stage-2 .stage-energy{font-size:20px;color:#bc9aff}.stage-3 .stage-energy{font-size:28px;color:#f1a4ff;animation:glowPulse 1s infinite alternate}.stage-4 .stage-energy{font-size:42px;color:#ffdc8a;animation:glowPulse .6s infinite alternate}
+.evo-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:17px 0}
+.evo-roster-tile{padding:7px 3px!important;display:flex;align-items:center;justify-content:center;gap:3px;flex-direction:column;min-width:0;overflow:hidden;background:#1b1430!important;border:1px solid #5f427d!important;border-radius:12px!important}
+.evo-roster-tile.on{background:#46246a!important;border-color:#d3a0ff!important;box-shadow:0 0 20px #9637d861}
+.evo-roster-tile img{object-fit:contain;width:100%;height:74px}.evo-roster-tile span{font-size:11px;font-weight:800}
+.evo-codex-top{display:flex;gap:16px;justify-content:space-between;align-items:center;margin:22px 0}
+.evo-codex-top h2{margin:4px 0}.evo-codex-top p{max-width:550px}.evo-codex-top button{flex-shrink:0}
+.evo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.evo-form-card{border:1px solid #6f5299!important;border-radius:17px!important;text-align:center;min-width:0;padding:7px!important;background:#1c1433!important;overflow:hidden}
+.evo-form-card.active{border:2px solid var(--form-accent,#bd82ff)!important;box-shadow:0 0 22px #ac61e16b}
+.evo-form-card>b,.evo-form-card>small,.evo-form-card>.stage-label,.evo-form-card>.stage-unlock{display:block;margin:5px 1px}
+.evo-form-card b{font-size:14px;color:white}.evo-form-card small{color:#beb0da;font-size:10px}.stage-label{color:#ffd697;font-size:11px;font-weight:900;letter-spacing:1px}.stage-unlock{font-size:10px;color:#9ce7d4}
+.attack-demo{height:290px;border-radius:16px;background:radial-gradient(ellipse,#6540a1 0%,#241236 65%,#120c22);overflow:hidden;display:grid;place-items:center}
+.attack-demo img{display:block;max-height:100%;max-width:100%;object-fit:contain}
+.battle-stage .sprite-box .kin-stage-wrap{height:200px}.battle-stage .sprite-box img.battle-kin{width:100%;height:100%;max-height:100%;object-fit:contain}
+.sprite-box.battle-cast{animation:heroLunge 1s ease both}.sprite-box.battle-hurt{animation:heroHurt .6s ease both}
+.sprite-box.battle-guard{animation:shieldFlash .95s ease both}.sprite-box.battle-heal{animation:healFlash .95s ease both}
+.battle-projectile{position:absolute;z-index:30;left:27%;top:38%;font-size:44px;line-height:1;color:#a4f7ff;filter:drop-shadow(0 0 18px #bb88ff);pointer-events:none;animation:projectileGo .86s ease-in both}
+.battle-projectile.reverse{left:73%;animation:projectileBack .86s ease-in both}
+.battle-projectile.mega{font-size:70px;filter:drop-shadow(0 0 25px #f3bfff)}
+.battle-projectile.fx-nyxara{color:#67ffc4}.battle-projectile.fx-longwei{color:#fff8a0}.battle-projectile.fx-anukhet{color:#ffd08c}.battle-projectile.fx-veyra{color:#d96bff}.battle-projectile.fx-zyphren{color:#d8b5ff}
+.damage-float{position:absolute;z-index:40;top:10%;left:49%;font-size:35px;font-weight:900;color:#fff4bc;text-shadow:0 0 16px #f0a,0 2px 6px #000;pointer-events:none;animation:damageRise 1s ease both}
+.action-aura{position:absolute;z-index:40;inset:0;display:grid;place-items:center;font-size:86px;color:#b0ffcb;text-shadow:0 0 32px currentColor;pointer-events:none;animation:auraExpand .95s ease both}
+.rival-kin{transform:scaleX(-1)}
+@keyframes heroLunge{0%,100%{transform:translateX(0) scale(1)}35%{transform:translateX(25px) scale(1.07)}65%{transform:translateX(11px)}}
+@keyframes heroHurt{0%,100%{transform:translateX(0);filter:none}20%,50%{transform:translateX(-8px);filter:brightness(3)}35%{transform:translateX(6px)}}
+@keyframes shieldFlash{50%{filter:drop-shadow(0 0 40px #64ffe6);transform:scale(1.1)}}
+@keyframes healFlash{50%{filter:drop-shadow(0 0 35px #6aff91);transform:translateY(-8px)}}
+@keyframes projectileGo{0%{transform:translate(0,20px) scale(.2);opacity:0}25%{opacity:1}75%{opacity:1}100%{transform:translate(30vw,-5px) scale(2.3);opacity:0}}
+@keyframes projectileBack{0%{transform:translate(0,20px) scale(.2);opacity:0}25%{opacity:1}75%{opacity:1}100%{transform:translate(-30vw,-5px) scale(2.3);opacity:0}}
+@keyframes damageRise{0%{transform:translateY(10px) scale(.7);opacity:0}20%{opacity:1}100%{transform:translateY(-67px) scale(1.2);opacity:0}}
+@keyframes auraExpand{0%{transform:scale(.4);opacity:0}40%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@media(max-width:650px){.evo-grid{grid-template-columns:repeat(2, minmax(0,1fr))}.evo-roster-tile img{height:54px}.evo-roster-tile span{font-size:9px}.stage-portrait{height:145px}.evo-codex-top{display:block}.evo-codex-top button{margin-top:10px}.battle-stage .sprite-box .kin-stage-wrap{height:136px}.battle-projectile{font-size:31px}.battle-projectile.mega{font-size:45px}}
+@media(prefers-reduced-motion:reduce){.battle-projectile,.damage-float,.action-aura,.sprite-box.battle-cast,.sprite-box.battle-hurt,.stage-energy{animation:none!important}}
+/* The stage transform must win over older hero image rules. */
+.hero-kin .kin-stage-wrap img.kin-live,.battle-stage .kin-stage-wrap img.battle-kin,.walk-kin .kin-stage-wrap img.kin-live{transform:scale(var(--form-scale))}
+.kin-stage-wrap img.rival-kin{transform:scaleX(-1) scale(var(--form-scale))!important}
+
+/* v0.9: nine animation actions per Kin (eight original 10-frame motion studies
+   and each creature's existing eight-frame special-action GIF). */
+/* Evolution reveal uses the new animated victory loop; form-specific illustration pending. */
+.evolution-cinema{position:fixed;inset:0;z-index:110;display:grid;place-items:center;background:#080414ed;backdrop-filter:blur(12px);animation:cinemaIn .3s ease-out both}
+.evo-cinema-background{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;width:min(96vw,740px);height:min(89vh,700px);border-radius:25px;border:1px solid #bd7cff;background:radial-gradient(circle at 50% 40%,#4d228b,#1d1339 64%,#110b20);box-shadow:0 0 55px #ac68ff99, inset 0 0 50px #a459ff3a}
+.evo-cinema-ring{position:absolute;width:420px;height:420px;border-radius:50%;border:3px dashed #ffc678d6;box-shadow:0 0 40px #df89ff, inset 0 0 32px #bd72ff;animation:cinemaRotate 3.4s linear infinite}
+.evo-cinema-ring:after{content:'';position:absolute;inset:23px;border:2px solid #cfafff77;border-radius:50%}
+.evo-cinema-kin{position:relative;z-index:2;height:60%;width:92%;display:grid;place-items:center;animation:cinemaBloom 3.3s ease both;filter:drop-shadow(0 0 18px #ba82ff)}
+.evo-cinema-kin .kin-stage-wrap{width:100%;height:100%}
+.evo-cinema-title{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;text-shadow:0 2px 8px #000}
+.evo-cinema-title small{font-size:12px;letter-spacing:.19em;color:#ffdc9e;font-weight:900}
+.evo-cinema-title strong{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(50px,9vw,94px);line-height:1;text-transform:uppercase;color:white}
+.evo-cinema-title span{font-size:13px;color:#f1d8ff;max-width:85%}
+.cinema-skip{z-index:5;position:absolute;right:18px;top:18px;padding:9px 12px;border:1px solid #b79ae0;background:#21143ac9;border-radius:11px;color:white;font-weight:800}
+@keyframes cinemaRotate{to{transform:rotate(360deg)}}
+@keyframes cinemaIn{from{opacity:0}to{opacity:1}}
+@keyframes cinemaBloom{0%{opacity:0;transform:scale(.5);filter:brightness(5)}22%{opacity:1;transform:scale(.7);filter:brightness(2.5)}65%{transform:scale(1.1);filter:brightness(1.7)}100%{transform:scale(1);filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.evo-cinema-ring,.evo-cinema-kin{animation:none!important}}
+
+/* v0.10 — Living Kin, in the actual gameplay, no Motion Studio UI. */
+.companion-scene{isolation:isolate;position:relative;display:flex;align-items:center;min-height:167px;overflow:hidden;margin:0 0 14px;padding:12px 24px;border-radius:19px;border:1px solid #916cd499;background:linear-gradient(100deg,#160d31ee 0%,#1b143bbb 52%,#1a103bcc 100%),url('assets/realm.webp') center 58%/cover;box-shadow:0 16px 35px #07041470,inset 0 1px #e1c5ff5b}
+.companion-scene::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 20% 90%,#af78ff44,transparent 50%);pointer-events:none;z-index:-1}
+.companion-scene-kin{display:flex;align-items:center;justify-content:center;width:min(40%,240px);height:150px;flex:0 0 auto;filter:drop-shadow(0 14px 20px #0009)}
+.companion-scene-kin .kin-live{height:150px;width:100%;object-fit:contain}
+.companion-caption{display:flex;flex-direction:column;gap:6px;position:relative;z-index:2}
+.companion-caption small{font-weight:800;letter-spacing:.13em;color:#e5c9ff;font-size:10px}
+.companion-caption b{font-family:'Barlow Condensed',Impact,sans-serif;font-size:32px;color:#fff;line-height:1}
+.companion-caption span{font-size:12px;max-width:210px;color:#e9dff5}
+#heroKin.scene-walk .kin-stage-wrap{animation:livingKinRoam 2.6s ease-in-out both}
+#duoKin .kin-stage-wrap{animation:livingKinRoam 3.8s ease-in-out infinite alternate}
+@keyframes livingKinRoam{0%{transform:translateX(-9px)}55%{transform:translateX(10px)}100%{transform:translateX(0)}}
+.kin-moment{position:fixed;right:14px;bottom:88px;z-index:150;display:flex;align-items:center;gap:7px;width:min(340px,calc(100vw - 28px));height:148px;border:1px solid #b882ff;border-radius:19px;background:linear-gradient(120deg,#210f42f2,#1f1c39f5),url('assets/realm.webp') center/cover;box-shadow:0 8px 45px #070510cb,0 0 30px #a85cff55;animation:kinMomentIntro .28s ease-out both;overflow:hidden}
+.kin-moment-art{height:135px;width:42%;flex:0 0 42%;display:grid;place-items:center}
+.kin-moment-art img{max-height:132px}
+.kin-moment-copy{display:flex;flex-direction:column;gap:6px;padding-right:8px}
+.kin-moment-copy span{font-size:10px;font-weight:900;letter-spacing:.12em;color:#d8b9ff}
+.kin-moment-copy strong{font-size:18px;line-height:1.2;color:white}
+@keyframes kinMomentIntro{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:600px){.companion-scene{min-height:133px;padding:7px 12px}.companion-scene-kin{width:42%;height:124px}.companion-scene-kin .kin-live{height:124px}.companion-caption b{font-size:26px}.companion-caption small{font-size:8px}.companion-caption span{font-size:11px}.kin-moment{bottom:85px}}
+@media(prefers-reduced-motion:reduce){#heroKin.scene-walk .kin-stage-wrap,#duoKin .kin-stage-wrap,.kin-moment{animation:none!important}}

@@ -17,7 +17,7 @@ const TASKS=[
 {id:'meal',name:'Eat together',cat:'Nutrition',xp:25,mode:'meal',icon:'🥗',description:'Photograph your food; Kin eats with you.'},
 {id:'sleep',name:'Rest and recharge',cat:'Wellness',xp:25,mode:'check',icon:'🌙',description:'Rest is productive too.'}];
 const DUOS={hike:['Go for a hike together','🥾'],game:['Play a game together','🎲'],clean:['Clean a shared space','🧼'],create:['Create something together','🎨'],walk:['Take a walk together','🚶']};
-const STORE='lifebound-v06';
+const STORE='lifebound-v06'; // Keep existing local saves across art upgrades
 const $=id=>document.getElementById(id);
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
@@ -25,6 +25,12 @@ const spec=id=>SPEC.find(k=>k.id===id)||SPEC[0];
 const fresh=()=>({name:'Kin Keeper',kin:'nyxara',level:1,xp:0,coins:100,food:3,bond:0,hunger:75,energy:95,happiness:82,qualifyingDays:[],mealHistory:[],wins:0,losses:0,quests:{},custom:[],duos:[],categories:[],log:[],stepsHistory:{},stepGoal:6000,created:Date.now(),mute:false});
 let previous={};try{previous=JSON.parse(localStorage.getItem(STORE)||localStorage.getItem('lifebound-v05')||localStorage.getItem('lifebound-v04')||'{}')}catch{}
 let s={...fresh(),...previous};for(let prop of ['qualifyingDays','mealHistory','custom','categories','log'])if(!Array.isArray(s[prop]))s[prop]=[];if(!s.quests||typeof s.quests!=='object')s.quests={};if(!s.stepsHistory||typeof s.stepsHistory!=='object')s.stepsHistory={};
+let evoViewKin='nyxara',evoViewForm=1,battleBusy=false,battleToken=0,previewAction=false;
+let ambientTimer=null,kinMomentTimer=null;
+const FORM_NAMES=['Seedling','Awakened','Ascendant','Eternal'];
+const FORM_DAYS=[0,22,44,66];
+const FORM_TRAITS={nyxara:['Ridgewisp','Nightglider','Duskreaver','Eclipse Regent'],longwei:['Cloudling','Pearlweaver','Starcoiler','Celestial Mandate'],anukhet:['Duskpup','Runewarden','Soul Sentinel','Eternal Judge'],veyra:['Veilcub','Shadehunter','Phantom Strider','Void Apex'],zyphren:['Mindling','Shardseer','Astral Savant','Psionic Zenith']};
+const FORM_NOTES={nyxara:['Wing buds and faint eclipse veins','Full gliding wings and cobalt breath','Armored flight, twin shadow channels','A crowned eclipse dragon with dark-star wings'],longwei:['Coiled sky-drake, budding whiskers','Cloud fins, pearl halo, airy levitation','Storm mane and orbiting celestial jewels','Long imperial sky-serpent bending the heavens'],anukhet:['Lithe jackal guardian with small gold markings','Collar awakens and spirit tail forms','Ancestral shield and gilded armor','Spectral guardian, ringed with protective sigils'],veyra:['Long-pawed cub with dormant phantom stripes','Longer stride, flickering claw trails','Silent phase-jumps and shadow doubling','A colossal black-panther guardian of the veil'],zyphren:['Floating sparklet with crystal ears','Focused mind, levitating gemlets','Orbiting shards and crystalline mantle','An astral tactician carrying a gravity crown']};
 let page='home',myBattle=null,localDuo=null,activeQuest=null,cam=null,photoStart=null,mealCaptured=false,currentTimer=null,modalCloseHook=null,actionAnim='',lastSpriteFrame=0,toastTimer=null,stepMotionActive=false,lastStepPulse=0,motionHigh=false,sensorTotal=0;
 const online=window.Cloud;
 const hasCloud=()=>!!(online.user&&online.player);
@@ -46,25 +52,113 @@ function toast(msg){const el=$('toast');if(!el)return;el.textContent=msg;el.clas
 function log(msg){s.log.unshift(new Date().toLocaleString()+': '+msg);s.log=s.log.slice(0,50)}
 function sound(t='ding'){if(s.mute)return;try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type=t==='hit'?'sawtooth':'sine';o.frequency.setValueAtTime(t==='hit'?150:t==='feed'?440:700,a.currentTime);o.frequency.exponentialRampToValueAtTime(t==='hit'?70:t==='feed'?880:1050,a.currentTime+.18);g.gain.setValueAtTime(.09,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.24);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.25);setTimeout(()=>a.close(),400)}catch{}}
 function localXP(n,cat){s.xp+=n;s.coins+=Math.max(3,Math.floor(n/5));if(!s.categories.includes(cat))s.categories.push(cat);while(s.xp>=needed(s.level)){s.xp-=needed(s.level);s.level++;s.food++;}save();}
-function emerge(){const el=$('celebration');if(el){el.classList.remove('hide');setTimeout(()=>el.classList.add('hide'),1850)};sound('evolve')}
-function doAnim(kind){actionAnim=kind;const el=$('heroKin')||$('focusKin');if(!el)return;el.classList.remove('feed-anim','attack-anim');void el.offsetWidth;el.classList.add(kind==='feed'?'feed-anim':'attack-anim');setTimeout(()=>el.classList.remove('feed-anim','attack-anim'),1600)}
-
-function svgKin(id,phase=0,scale=1){let k=spec(id),a=k.accent,c=k.color,d=k.dark,p=Math.sin(phase*2*Math.PI),q=Math.cos(phase*2*Math.PI),st=stage(),extra=st>=4?1.45:st>=4?1.3:st===2?1.12:1;let body='';if(id==='longwei'){body=`<path d="M65 185 Q115 ${155+9*p} 126 110 Q148 52 199 82 Q249 112 265 61" fill="none" stroke="${d}" stroke-width="37" stroke-linecap="round"/><path d="M65 185 Q115 ${155+9*p} 126 110 Q148 52 199 82 Q249 112 265 61" fill="none" stroke="${c}" stroke-width="24" stroke-linecap="round"/><path d="M65 185 Q115 ${155+9*p} 126 110 Q148 52 199 82 Q249 112 265 61" fill="none" stroke="${a}" stroke-width="3" stroke-dasharray="5 9"/><path d="M253 48L274 24 280 52 296 46 289 67 277 76 257 69Z" fill="${c}" stroke="${a}" stroke-width="3"/><path d="M265 49L258 18 273 34 283 12 285 47" fill="${a}"/><circle cx="282" cy="53" r="4" fill="#e24b91"/><path d="M280 66Q308 83 317 65 M265 69Q245 90 242 105" fill="none" stroke="${a}" stroke-width="3"/>`;}
-else if(id==='anukhet'){body=`<path d="M67 159L86 103 159 96 215 118 222 164 201 171 192 146 175 146 163 199 149 199 144 149 111 153 100 200 84 200 85 153Z" fill="${d}" stroke="${c}" stroke-width="4"/><path d="M181 108L185 44 201 68 215 29 220 99 247 113 243 132 207 137 185 126Z" fill="${d}" stroke="${a}" stroke-width="4"/><path d="M188 95L198 85 211 89" stroke="${a}" fill="none" stroke-width="3"/><path d="M206 107L220 108" stroke="#b879ff" stroke-width="5"/><path d="M175 125L221 135 225 145 179 137Z" fill="${a}"/><path d="M70 139Q35 117 51 88" stroke="${d}" stroke-width="14" fill="none"/><path d="M93 115L148 112" stroke="${a}" stroke-width="3"/>`;}
-else if(id==='veyra'){body=`<path d="M64 155Q98 112 163 125L209 141 221 160 184 160 167 193 152 193 157 160 115 165 95 195 79 195 88 153Z" fill="${d}" stroke="${c}" stroke-width="4"/><path d="M183 131L190 91 211 108 225 86 241 118 261 126 257 148 230 153 214 146Z" fill="${d}" stroke="${a}" stroke-width="4"/><path d="M217 124L233 121" stroke="${a}" stroke-width="5"/><path d="M67 144Q20 116 45 69Q58 50 67 71" fill="none" stroke="${d}" stroke-width="13"/><path d="M105 140L120 132 134 144 150 131 162 140 M189 141L204 130" stroke="${a}" stroke-width="5" fill="none"/>`;}
-else if(id==='zyphren'){body=`<path d="M116 171L130 118 165 103 190 122 199 171 184 193 166 188 160 158 145 159 135 191 119 187Z" fill="${d}" stroke="${c}" stroke-width="4"/><path d="M128 112L124 61 145 79 164 47 184 77 199 61 195 111 177 130 146 132Z" fill="${c}" stroke="${a}" stroke-width="4"/><path d="M139 106L152 108 157 116 144 115 M167 116L172 108 185 105 180 115" fill="${a}"/><path d="M127 139L91 161 82 147 M188 140L226 158 235 143" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"/><path d="M146 185L125 212 M179 186L194 212" stroke="${c}" stroke-width="13"/><circle cx="78" cy="142" r="10" fill="${a}" opacity=".8"/><circle cx="239" cy="140" r="10" fill="${a}" opacity=".8"/>`;}
-else{body=`<path d="M70 150L100 106 161 108 195 129 214 159 194 166 180 150 168 196 153 196 152 158 117 158 100 195 84 195 91 153Z" fill="${d}" stroke="${c}" stroke-width="4"/><path d="M130 115L97 ${65+10*p} 143 80 158 34 171 92 208 108" fill="${d}" stroke="${a}" stroke-width="4"/><path d="M158 119L183 ${60+8*p} 201 86 234 66 222 133" fill="${d}" stroke="${a}" stroke-width="4"/><path d="M187 113L196 74 217 92 232 76 250 107 267 116 258 142 225 148 206 134Z" fill="${d}" stroke="${c}" stroke-width="4"/><path d="M223 116L240 115" stroke="${a}" stroke-width="5"/><path d="M70 145Q36 134 42 96" fill="none" stroke="${d}" stroke-width="14"/><path d="M115 140L142 132 159 142" fill="none" stroke="${a}" stroke-width="4"/>`;}
-let marks=st>1?`<circle cx="153" cy="72" r="${st*4}" fill="${a}" opacity=".45"/><path d="M92 205L112 217 131 205" fill="none" stroke="${a}" stroke-width="${st}"/>`:'';return `<svg viewBox="0 0 330 240" role="img" aria-label="${k.name}, original ${k.type} creature"><defs><radialGradient id="g${id}"><stop stop-color="${a}" stop-opacity=".45"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient></defs><ellipse cx="166" cy="209" rx="110" ry="19" fill="url(#g${id})"/><g transform="translate(0 ${5*p}) scale(${extra}) translate(${(1-extra)*160/extra} ${(1-extra)*120/extra})">${body}${marks}</g>${st>=4?`<circle cx="165" cy="115" r="105" stroke="${a}" stroke-dasharray="6 14" fill="none" opacity=".3"/>`:''}</svg>`}
+function emerge(previewId=kin(),previewStage=stage(),demo=false){
+ const newStage=Math.max(1,Math.min(4,Number(previewStage)||1)),oldStage=Math.max(1,newStage-1), k=spec(previewId);
+ const el=$('celebration');if(el){el.textContent='EVOLUTION! ✧';el.classList.remove('hide');setTimeout(()=>el.classList.add('hide'),1850)}
+ const oldScene=document.getElementById('evolutionCinema');if(oldScene)oldScene.remove();
+ const cinematic=document.createElement('div');cinematic.id='evolutionCinema';cinematic.className='evolution-cinema';
+ cinematic.innerHTML=`<div class="evo-cinema-background"><div class="evo-cinema-ring"></div><div class="evo-cinema-kin">${kinVisual(previewId,'cinema-kin',newStage,'victory')}</div><div class="evo-cinema-title"><small>${demo?"ANIMATION PREVIEW • PROGRESS UNCHANGED":"DAY "+FORM_DAYS[newStage-1]+" • EVOLUTION UNLOCKED"}</small><strong>${safe(k.name)}</strong><span>${FORM_TRAITS[previewId][oldStage-1]} → ${FORM_TRAITS[previewId][newStage-1]}</span></div><button type="button" class="cinema-skip" data-action="skipCinema">Skip ✕</button></div>`;
+ document.body.appendChild(cinematic);
+ sound('evolve');setTimeout(()=>{if(cinematic.isConnected)cinematic.remove()},3600);
+}
+function setKinMotion(target,kind='idle',duration=1400){
+ const host=typeof target==='string'?$(target):target;
+ const sprite=host?.querySelector('img.kin-live');if(!sprite)return false;
+ const id=host.querySelector('.kin-stage-wrap')?.className.match(/kin-(nyxara|longwei|anukhet|veyra|zyphren)/)?.[1]||kin();
+ const resume=host.id==='focusKin'||host.id==='duoKin'?'walk':'idle';
+ host.dataset.motionTicket=String((Number(host.dataset.motionTicket)||0)+1);
+ const ticket=host.dataset.motionTicket;
+ sprite.src=motionSrc(id,kind)+(kind==='attack'?`?play=${Date.now()}`:'');sprite.dataset.motion=kind;
+ host.classList.toggle('scene-walk',kind==='walk');
+ if(duration>0)setTimeout(()=>{if(host.isConnected&&host.dataset.motionTicket===ticket){sprite.src=motionSrc(id,resume);sprite.dataset.motion=resume;host.classList.toggle('scene-walk',resume==='walk')}},duration);
+ return true;
+}
+function showKinMoment(kind,label){
+ const old=$('kinMoment');if(old)old.remove();clearTimeout(kinMomentTimer);
+ const moment=document.createElement('div');moment.id='kinMoment';moment.className='kin-moment';moment.setAttribute('role','status');
+ moment.innerHTML=`<div class="kin-moment-art">${kinVisual(kin(),'moment-kin',stage(),kind)}</div><div class="kin-moment-copy"><span>✦ ${safe(spec(kin()).name)}</span><strong>${safe(label)}</strong></div>`;
+ document.body.appendChild(moment);kinMomentTimer=setTimeout(()=>moment.remove(),2400);
+}
+function doAnim(kind){
+ actionAnim=kind;
+ const targets=['heroKin','focusKin','questKin','duoKin'];let found=false;
+ for(const id of targets){if($(id)){found=setKinMotion(id,kind,kind==='rest'?2300:1700)||found;const el=$(id);el.classList.remove('feed-anim','attack-anim');void el.offsetWidth;el.classList.add(kind==='feed'?'feed-anim':'attack-anim');setTimeout(()=>el?.classList.remove('feed-anim','attack-anim'),1750)}}
+ if(!found)showKinMoment(kind,kind==='feed'?'Mealtime together!':kind==='victory'?'Quest accomplished!':'Your bond grows!');
+}
+function scheduleAmbient(){
+ if(ambientTimer){clearTimeout(ambientTimer);ambientTimer=null}
+ if(page!=='home'||!$('heroKin'))return;
+ const cycle=()=>{
+  if(page!=='home'||!$('heroKin')||document.hidden)return;
+  const host=$('heroKin');
+  if(host.querySelector('.kin-live')?.dataset.motion!=='idle')return;
+  const option=Math.random()<.62?'bond':'walk';
+  setKinMotion(host,option,option==='walk'?2600:1800);
+ };
+ // Kin naturally looks around and moves, without any motion-studio controls.
+ ambientTimer=setInterval(cycle,6300);
+}
 
 function progressBar(percent,extra=''){return `<div class="progress ${extra}"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div>`}
-function creature(id=kin(),css=''){return `<div class="sprite-box ${css}">${svgKin(id,0)}</div>`}
-function renderNav(){let tabs=[['home','⌂','Home'],['quests','✦','Quests'],['steps','♧','Steps'],['arena','⚔','Battle'],['duo','♧','Duo'],['profile','☷','Profile']];$('tabs').innerHTML=tabs.map(([id,ic,title])=>`<button class="tab ${page===id?'active':''}" data-tab="${id}" aria-label="${title}"><b>${ic}</b>${title}</button>`).join('')}
+function motionSrc(id,motion='idle'){
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return `assets/${id}-idle.webp`;
+ return motion==='attack'?`assets/${id}-action.gif`:`assets/motion/${id}-${['idle','walk','feed','rest','guard','hurt','victory','bond'].includes(motion)?motion:'idle'}.webp`;
+}
+function kinVisual(id,cls='',form=stage(),motion='idle'){
+ const k=spec(id), n=Math.max(1,Math.min(4,Number(form)||1));
+ return `<span class="kin-stage-wrap stage-${n} kin-${id} motion-${motion}"><img class="kin-live ${cls}" src="${motionSrc(id,motion)}" data-motion="${motion}" alt="${safe(k.name)} form ${n}, ${motion} animation" loading="eager" decoding="async"><span class="stage-energy" aria-hidden="true">✦</span></span>`;
+}
+
+function makeEvoCodex(){
+ const k=spec(evoViewKin);
+ const tiles=SPEC.map(sp=>`<button class="evo-roster-tile ${sp.id===evoViewKin?'on':''}" data-evo-kin="${sp.id}"><img src="assets/${sp.id}-idle.webp" alt=""><span>${sp.name}</span></button>`).join('');
+ const forms=[1,2,3,4].map(n=>`<button class="evo-form-card ${n===evoViewForm?'active':''}" data-evo-form="${n}" style="--form-accent:${k.accent}">
+  <span class="stage-portrait">${kinVisual(evoViewKin,'codex-art',n)}</span>
+  <span class="stage-label">DAY ${FORM_DAYS[n-1]}</span>
+  <b>${FORM_TRAITS[evoViewKin][n-1]}</b><small>${FORM_NAMES[n-1]} · ${n===1?'Starting form':n===4?'Ultimate form':'Evolution '+(n-1)}</small>
+  <span class="stage-unlock">${days()>=FORM_DAYS[n-1]?'✦ Unlocked':'◇ Preview only'}</span>
+ </button>`).join('');
+ return `<section class="panel glow"><div class="eyebrow">Growing stronger together · 66-day journey</div><h1>YOUR KIN'S EVOLUTION</h1><p>Watch your companion grow through daily quests. The next form unlocks at days 22, 44, and 66.</p>
+ <div class="evo-roster">${tiles}</div>
+ <div class="evo-codex-top"><div><div class="eyebrow">${safe(k.type)} lineage</div><h2>${safe(k.name)} — ${FORM_TRAITS[evoViewKin][evoViewForm-1]}</h2><p>${FORM_NOTES[evoViewKin][evoViewForm-1]}</p><span class="tinybadge">${days()}/66 qualified days · current form ${stage()}/4</span></div></div>
+ <div class="evo-grid">${forms}</div>
+ <p class="notice">Your Kin moves automatically during care, exploration, and battle. Evolution portraits currently use the species artwork with stage effects while distinct illustrations for every form are developed.</p>
+ </section>`;
+}
+
+function playBattleAttack(side,move,amount){
+ const attacker=$(side==='own'?'battleOwn':'battleEnemy');const victim=$(side==='own'?'battleEnemy':'battleOwn'); const battlefield=document.querySelector('.battle-stage');
+ if(!attacker||!victim||!battlefield)return;
+ const sprite=attacker.querySelector('.kin-live');const id=side==='own'?kin():(myBattle?.enemy||'veyra');
+ const type=move==='special'?'special':move==='strike'?'strike':move;
+ if(sprite){
+  const motion=(type==='strike'||type==='special')?'attack':type==='guard'?'guard':type==='heal'?'bond':'idle';
+  sprite.src=`${motionSrc(id,motion)}?start=${Date.now()}`;sprite.dataset.motion=motion;
+  setTimeout(()=>{if(sprite.isConnected){sprite.src=motionSrc(id,'idle');sprite.dataset.motion='idle'}},motion==='attack'?1450:1100);
+ }
+ attacker.classList.remove('battle-cast','battle-guard','battle-heal');victim.classList.remove('battle-hurt');void attacker.offsetWidth;
+ attacker.classList.add(type==='guard'?'battle-guard':type==='heal'?'battle-heal':'battle-cast');
+ if(['strike','special'].includes(type)){
+  let fx=document.createElement('span');fx.className=`battle-projectile ${side==='enemy'?'reverse':''} ${type==='special'?'mega':''} fx-${id}`;fx.textContent=move==='special'?'✦':'◆';battlefield.appendChild(fx);
+  setTimeout(()=>fx.remove(),900);
+  setTimeout(()=>{if(!victim.isConnected)return;victim.classList.add('battle-hurt');
+    const hurtImg=victim.querySelector('img.kin-live');if(hurtImg){const hurtId=side==='own'?(myBattle?.enemy||'veyra'):kin();hurtImg.src=motionSrc(hurtId,'hurt');hurtImg.dataset.motion='hurt';setTimeout(()=>{if(hurtImg.isConnected){hurtImg.src=motionSrc(hurtId,'idle');hurtImg.dataset.motion='idle'}},720)}
+    let float=document.createElement('span');float.className='damage-float';float.textContent=amount>0?`−${amount}`:'✦';victim.appendChild(float);setTimeout(()=>float.remove(),1000);setTimeout(()=>victim.classList.remove('battle-hurt'),750)},460)
+ }else{
+  let aura=document.createElement('span');aura.className='action-aura';aura.textContent=type==='heal'?'✚':'⬡';attacker.appendChild(aura);setTimeout(()=>aura.remove(),1000);
+ }
+ setTimeout(()=>attacker.classList.remove('battle-cast','battle-guard','battle-heal'),1100);
+}
+const battleDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+function creature(id=kin(),css=''){return `<div class="sprite-box ${css}">${kinVisual(id)}</div>`}
+function renderNav(){let tabs=[['home','⌂','Home'],['codex','✧','Evolve'],['quests','✦','Quests'],['steps','♧','Steps'],['arena','⚔','Battle'],['duo','♧','Duo'],['profile','☷','Profile']];$('tabs').innerHTML=tabs.map(([id,ic,title])=>`<button class="tab ${page===id?'active':''}" data-tab="${id}" aria-label="${title}"><b>${ic}</b>${title}</button>`).join('')}
 function render(){
  const k=spec(kin());$('wallet').innerHTML=`✦ Lv ${level()} <span>·</span> 🪙 ${money()}`;
  $('netStatus').innerHTML=hasCloud()?'● Online account':'● Solo mode';$('netStatus').style.color=hasCloud()?'#84f7cc':'#d7b7f9';renderNav();
  let html='';
  if(page==='home'){
-  html=`<section class="hero"><div class="hero-content"><div class="hero-copy"><div class="overline">✦ The world grows with you</div><h1>LIVE YOUR LIFE.<br><em>RAISE YOUR KIN.</em></h1><p>Every real-life win makes your companion stronger. The bond is yours to build.</p><div class="badge-line"><span>${k.emoji} ${k.name}</span><span>FORM ${stage()} / 4</span></div><div class="actions"><button class="primary small" data-action="feed">🍲 Feed Kin</button><button class="ghost small" data-action="pick">Choose Kin</button></div></div><div class="hero-kin" id="heroKin">${svgKin(kin(),0)}</div></div></section>
+  html=`<section class="hero"><div class="hero-content"><div class="hero-copy"><div class="overline">✦ The world grows with you</div><h1>LIVE YOUR LIFE.<br><em>RAISE YOUR KIN.</em></h1><p>Every real-life win makes your companion stronger. The bond is yours to build.</p><div class="badge-line"><span>${k.emoji} ${k.name}</span><span>${FORM_TRAITS[kin()][stage()-1]} · FORM ${stage()} / 4</span></div><div class="actions"><button class="primary small" data-action="feed">🍲 Feed Kin</button><button class="ghost small" data-tab="codex">Explore Evolutions</button></div></div><div class="hero-kin" id="heroKin">${kinVisual(kin())}</div></div></section>
   <div class="layout"><section class="panel glow"><div class="panel-title"><div><div class="eyebrow">Your companion</div><h2>${k.name} <span class="level">LV. ${level()}</span></h2><div class="section-sub">${k.title} · ${k.type} Kin</div></div><span class="tinybadge">✦ BOND ${bond()}</span></div>
     <div class="row" style="justify-content:space-between;font-size:12px"><span>Experience</span><b class="goldtext">${hasCloud()?prog().xp:s.xp} XP</b></div>${progressBar(hasCloud()?prog().xp%175/175*100:s.xp/needed(s.level)*100)}
     <div class="stats"><div class="stat"><div class="stat-icon">🍎</div><b>${hunger()}%</b><small>Fullness</small></div><div class="stat"><div class="stat-icon">💜</div><b>${bond()}</b><small>Kin Bond</small></div><div class="stat"><div class="stat-icon">⚡</div><b>${energy()}%</b><small>Energy</small></div></div>
@@ -73,31 +167,32 @@ function render(){
    <section class="panel"><div class="panel-title"><div><div class="eyebrow">The 66-day promise</div><h2>Evolution Journey</h2></div><span class="tinybadge">🌱 ${days()}/66</span></div>
     <div class="evo-day"><strong>${days()}</strong> / 66 <small>QUALIFYING DAYS</small></div>${progressBar(days()/66*100)}
     <div class="evo-steps">${[[22,'AWAKEN'],[44,'ASCEND'],[66,'ULTIMATE']].map(([n,x])=>`<div class="evo-step ${days()>=n?'done':''}"><div class="tinykin">${days()>=n?'✦':'◇'}</div><b>DAY ${n}</b><small>${x}</small></div>`).join('')}</div>
-    <p class="section-sub">Sign in and complete a quest to count a day. Missing a day never erases the days you've earned.</p></section></div>
+    <p class="section-sub">Sign in and complete a quest to count a day. Missing a day never erases the days you've earned.</p><button class="ghost small" data-tab="codex">Preview all 20 evolution forms →</button></section></div>
    <div class="layout"><section class="panel"><div class="panel-title"><div><div class="eyebrow">Today's focus</div><h2>Little Wins. Big Power.</h2></div><button class="small ghost" data-tab="quests">All quests →</button></div>
    ${[TASKS[7],TASKS[0],TASKS[4]].map(t=>`<div class="quest-row"><div class="quest-icon">${t.icon}</div><div class="quest-desc"><b>${t.name}</b><small>${t.description}</small></div><div class="xp">+${t.xp} XP</div><button class="small ${dayCount(t.id)?'ghost':'primary'}" data-quest="${t.id}">Go</button></div>`).join('')}</section>
    <section class="panel"><div class="panel-title"><div><div class="eyebrow">Steps to greatness</div><h2>Walk With Your Kin</h2></div><span class="tinybadge">👟 Bonus XP</span></div><div class="row" style="justify-content:space-between"><div><div class="step-number">${steps().toLocaleString()}</div><small>STEPS TODAY</small></div><div class="step-points">+${walkXP()} / 80 XP</div></div>${progressBar(steps()/stepGoal()*100,'mint')}<div class="actions"><button data-tab="steps" class="aqua">Explore Steps →</button><button data-tab="arena">⚔ Arena</button></div></section></div>`;
  }
+ if(page==='codex'){html=makeEvoCodex();}
  if(page==='quests'){
-  html=`<div class="panel"><div class="panel-title"><div><div class="eyebrow">Action becomes power</div><h1>DAILY QUESTS</h1></div><span class="tinybadge">✦ ${days()} / 66 days</span></div><p>Finish real-life tasks to raise your Kin. Photos are used for chores and meals. Hygiene and private tasks never require body or financial photos.</p><div class="three"><div class="slot"><b>${Object.values(s.quests).flat().filter(x=>x.day===today()).length}</b><small>Quests today</small></div><div class="slot"><b>${(s.categories||[]).length}</b><small>Life categories</small></div><div class="slot"><b>${food()}</b><small>Food inventory</small></div></div></div>
+  html=`<section class="companion-scene" aria-label="Your Kin accompanies you on quests"><div class="companion-scene-kin" id="questKin">${kinVisual(kin(),'quest-companion',stage(),'idle')}</div><div class="companion-caption"><small>✦ COMPANION AT YOUR SIDE</small><b>${spec(kin()).name}</b><span>Every little win helps us grow.</span></div></section><div class="panel"><div class="panel-title"><div><div class="eyebrow">Action becomes power</div><h1>DAILY QUESTS</h1></div><span class="tinybadge">✦ ${days()} / 66 days</span></div><p>Finish real-life tasks to raise your Kin. Photos are used for chores and meals. Hygiene and private tasks never require body or financial photos.</p><div class="three"><div class="slot"><b>${Object.values(s.quests).flat().filter(x=>x.day===today()).length}</b><small>Quests today</small></div><div class="slot"><b>${(s.categories||[]).length}</b><small>Life categories</small></div><div class="slot"><b>${food()}</b><small>Food inventory</small></div></div></div>
   <section class="panel" style="margin-top:14px"><div class="panel-title"><h2>Real-Life Missions</h2><span class="tinybadge">8/day online cap</span></div>${[...TASKS,...s.custom].map(t=>`<div class="quest-row"><div class="quest-icon">${t.icon||'⭐'}</div><div class="quest-desc"><b>${safe(t.name)}</b><small>${safe(t.description||'Your custom life goal')} · ${safe(t.cat)}</small><span class="tinybadge">${t.mode==='photo'?'📷 Before / After':t.mode==='meal'?'📷 Meal':t.mode==='timer'?'⏱ Timer':'✓ Check-in'}</span></div><div class="quest-actions"><div class="xp">+${t.xp}</div><button class="small primary" data-quest="${safe(t.id)}" ${dayCount(t.id)>=(t.id.startsWith('custom:')?1:2)?'disabled':''}>${dayCount(t.id)>=(t.id.startsWith('custom:')?1:2)?'Done':'Start'}</button></div></div>`).join('')}</section>
   <section class="panel" style="margin-top:14px"><div class="eyebrow">Forge your own path</div><h2>Custom Quest Forge</h2><p>Add a healthy goal that's missing from the list. Bonus XP is capped to keep progression fair.</p><button class="primary" data-action="newQuest">✦ Create a quest</button></section>`;
  }
  if(page==='steps'){
-  html=`<section class="panel glow"><div class="eyebrow">Every step counts</div><h1>WALK WITH YOUR KIN</h1><p>Walking is optional, but it earns extra XP and strengthens your daily routine. Your creature moves while you explore.</p><div class="walk-world"><div class="walk-kin" id="focusKin">${svgKin(kin(),0)}</div></div><div class="row" style="justify-content:space-between;align-items:end;margin:17px 0"><div><div class="step-number">${steps().toLocaleString()}</div><small>OF ${(s.stepGoal||6000).toLocaleString()} DAILY STEP GOAL</small></div><div class="step-points">+${walkXP()} / 80 XP</div></div>${progressBar(steps()/stepGoal()*100,'mint')}
+  html=`<section class="panel glow"><div class="eyebrow">Every step counts</div><h1>WALK WITH YOUR KIN</h1><p>Walking is optional, but it earns extra XP and strengthens your daily routine. Your creature moves while you explore.</p><div class="walk-world"><div class="walk-kin" id="focusKin">${kinVisual(kin(),'walk-animation',stage(),'walk')}</div></div><div class="row" style="justify-content:space-between;align-items:end;margin:17px 0"><div><div class="step-number">${steps().toLocaleString()}</div><small>OF ${(s.stepGoal||6000).toLocaleString()} DAILY STEP GOAL</small></div><div class="step-points">+${walkXP()} / 80 XP</div></div>${progressBar(steps()/stepGoal()*100,'mint')}
     <div class="actions"><button class="primary" data-action="setSteps">📱 Update Step Total</button><button class="aqua" data-action="motion">${stepMotionActive?'■ Stop Motion Beta':'👟 Motion Beta'}</button></div><p class="notice">iPhone Safari cannot read Apple Health steps in the background. Motion Beta estimates steps only while this page is open; you can enter your daily Apple Health total instead.</p></section>
     <div class="layout"><section class="panel"><h2>Step Milestones</h2><p>Receive cumulative bonuses up to 80 XP per day.</p>${[1000,2000,3000,4000,5000,6000,7000,8000].map(n=>`<div class="quest-row"><div class="quest-icon">${steps()>=n?'✓':'♧'}</div><div class="quest-desc"><b>${n.toLocaleString()} steps</b><small>${steps()>=n?'Reached!':'Still to explore'}</small></div><span class="xp">${n/1000*10} XP total</span></div>`).join('')}</section>
     <section class="panel"><h2>Daily Walking Goal</h2><p>Set the goal that works for your body and schedule.</p><label class="label" for="goalNum">Daily steps target</label><input id="goalNum" type="number" min="500" max="30000" step="500" value="${stepGoal()}"><div class="actions"><button data-action="saveStepGoal" class="primary">Save Goal</button></div><div class="sep"></div><h3>Walk Together</h3><p>Complete a social walking challenge with a friend through Kin Bonds.</p><button data-tab="duo">🤝 Duo Walk →</button></section></div>`;
  }
  if(page==='arena'){
   let k=spec(kin()), opp=spec(myBattle?.enemy||'veyra');
-  html=`<div class="panel"><div class="eyebrow">Master the powers within</div><h1>THE KIN ARENA</h1><p>Fast turn-based battles with powerful special abilities. Try an AI duel or challenge a friend online when your game server is connected.</p><div class="battle-stage"><div><div class="fighter-info"><span>${k.name}</span><span>${myBattle?.hp??100} HP</span></div>${progressBar(myBattle?.hp??100,'mint')}<div id="battleOwn" class="sprite-box"><div class="kin-frame" style="background-image:url(assets/${kin()}-frames.webp)"></div></div></div><div class="vs">VS</div><div><div class="fighter-info"><span>${opp.name}</span><span>${myBattle?.enemyHp??100} HP</span></div>${progressBar(myBattle?.enemyHp??100,'mint')}<div id="battleEnemy" class="sprite-box"><div class="kin-frame enemy-frame" style="background-image:url(assets/${opp.id}-frames.webp)"></div></div></div></div>
+  html=`<div class="panel"><div class="eyebrow">Master the powers within</div><h1>THE KIN ARENA</h1><p class="section-sub">Feel every strike, special power, and protective shield in action.</p><p>Fast turn-based battles with powerful special abilities. Try an AI duel or challenge a friend online when your game server is connected.</p><div class="battle-stage"><div><div class="fighter-info"><span>${k.name} · ${FORM_TRAITS[kin()][stage()-1]}</span><span>${myBattle?.hp??100} HP</span></div>${progressBar(myBattle?.hp??100,'mint')}<div id="battleOwn" class="sprite-box">${kinVisual(kin(),'battle-kin')}</div></div><div class="vs">VS</div><div><div class="fighter-info"><span>${opp.name}</span><span>${myBattle?.enemyHp??100} HP</span></div>${progressBar(myBattle?.enemyHp??100,'mint')}<div id="battleEnemy" class="sprite-box">${kinVisual(opp.id,'battle-kin rival-kin')}</div></div></div>
   <div class="combat-log">${myBattle?.log?.slice(-4).map(t=>safe(t)).join('<br>')||'Your challenger is waiting. Start an AI duel!'}</div>
   <div class="battle-moves"><button class="primary" data-move="strike" ${!myBattle||myBattle.over?'disabled':''}>⚔ Strike</button><button data-move="special" ${!myBattle||myBattle.over?'disabled':''}>✦ ${k.move}</button><button data-move="guard" ${!myBattle||myBattle.over?'disabled':''}>🛡 Guard</button><button data-move="heal" ${!myBattle||myBattle.over?'disabled':''}>💚 Recover</button></div><div class="actions"><button class="gold" data-action="startAI">⚔ New AI Duel</button></div></div>
   <section class="panel" style="margin-top:14px"><div class="panel-title"><div><div class="eyebrow">Live, real opponents</div><h2>Online PvP Arena</h2></div><span class="tinybadge">${hasCloud()?'● ONLINE':'○ SETUP REQUIRED'}</span></div>${renderOnlineBattle()}</section>`;
  }
  if(page==='duo'){
-  html=`<div class="panel"><div class="eyebrow">Two friends, one shared adventure</div><h1>KIN BONDS</h1><p>Create a real-world adventure and share an invitation code. When both players check in on their own phones, both earn Bond XP.</p><div class="two">${Object.entries(DUOS).map(([id,[title,icon]])=>`<div class="slot"><div style="font-size:36px">${icon}</div><h3>${title}</h3><small>Shared adventure · +70 XP</small><div class="actions" style="justify-content:center"><button class="small primary" data-duo="${id}">Start</button></div></div>`).join('')}</div></div>
+  html=`<section class="companion-scene duo-scene" aria-label="Your Kin accompanies you on duo adventures"><div class="companion-scene-kin" id="duoKin">${kinVisual(kin(),'quest-companion',stage(),'walk')}</div><div class="companion-caption"><small>✦ ADVENTURE TOGETHER</small><b>${spec(kin()).name}</b><span>Every friendship makes our bond stronger.</span></div></section><div class="panel"><div class="eyebrow">Two friends, one shared adventure</div><h1>KIN BONDS</h1><p>Create a real-world adventure and share an invitation code. When both players check in on their own phones, both earn Bond XP.</p><div class="two">${Object.entries(DUOS).map(([id,[title,icon]])=>`<div class="slot"><div style="font-size:36px">${icon}</div><h3>${title}</h3><small>Shared adventure · +70 XP</small><div class="actions" style="justify-content:center"><button class="small primary" data-duo="${id}">Start</button></div></div>`).join('')}</div></div>
   <section class="panel" style="margin-top:14px"><div class="eyebrow">Adventure status</div><h2>${hasCloud()?'Your online duo':'Local playtest duo'}</h2>${renderDuoStatus()}
   ${hasCloud()?`<div class="sep"></div><label class="label" for="joinDuoCode">Friend's adventure code</label><div class="setting-row"><input id="joinDuoCode" maxlength="8" placeholder="8-character code"><button data-action="joinDuo" class="aqua">Join</button></div>`:`<p class="notice">For separate phones, connect both players to the same Supabase backend in Profile. Local mode is a shared-device demonstration.</p>`}</section>`;
  }
@@ -114,6 +209,7 @@ function render(){
   <section class="panel"><h2>Backups & Privacy</h2><p>Your offline game lives in this browser. Export a save before clearing Safari data. Cloud progression is earned on the server and does not automatically import unverified local XP.</p><div class="actions"><button data-action="export">↓ Export local save</button><button data-action="import">↑ Restore backup</button><input class="hide" id="backupInput" type="file" accept="application/json"></div><div class="sep"></div><h3>Quest privacy</h3><p class="notice">Photos remain in your camera session: they are not uploaded or saved by LIFEBOUND. Meals are self-described; appearance does not diagnose health. Don't photograph bodies, bank records, or other people without permission.</p><div class="sep"></div><h3>Activity log</h3><div class="combat-log">${(s.log||[]).slice(0,8).map(safe).join('<br>')||'Your adventure begins here.'}</div></section></div>`;
  }
  $('view').innerHTML=html;
+ scheduleAmbient();
 }
 function renderOnlineBattle(){
  if(!hasCloud())return `<div class="online-card"><b>ONLINE BATTLES ARE READY FOR A BACKEND</b><p>Connect Supabase in Profile to battle a friend on a different device. AI battles already work offline.</p><button class="aqua" data-tab="profile">Set up online play →</button></div>`;
@@ -165,7 +261,8 @@ async function finishQuest(t,bonus=0){
   if(!hasCloud())s.energy=Math.max(20,s.energy-1);
   if(!s.categories.includes(t.cat))s.categories.push(t.cat);
   log('Quest complete: '+t.name+' (+'+(t.xp+bonus)+' XP)');save();closeModal();render();
-  if(t.id==='meal')doAnim('feed');
+  if(t.id==='meal'){doAnim('feed');showKinMoment('feed','You ate together! +'+(t.xp+bonus)+' XP')}
+  else if(page==='quests')doAnim('victory');
   if(stage()>prev){emerge();toast('✦ EVOLUTION! Your Kin reached form '+stage())}else toast('✦ Quest finished! +'+(t.xp+bonus)+' XP');sound();
  }catch(e){toast('Could not claim: '+(e.message||e))}
 }
@@ -174,34 +271,55 @@ async function feedKin(){try{if(food()<1)throw Error('Earn food through quests f
 function todayStep(){if(!s.stepsHistory[today()])s.stepsHistory[today()]={manual:0,motion:0,awarded:0};return s.stepsHistory[today()]}
 function steps(){let st=todayStep();return Math.max(0,st.manual||0,st.motion||0,hasCloud()?(online.stepToday?.best_steps||0):0)}
 function walkXP(){return Math.min(80,Math.floor(steps()/1000)*10)}
-async function setSteps(n){if(!Number.isInteger(n)||n<0||n>100000){toast('Enter a step total between 0 and 100,000');return}let item=todayStep();item.manual=Math.max(item.manual||0,n);await awardSteps();render()}
+async function setSteps(n){if(!Number.isInteger(n)||n<0||n>100000){toast('Enter a step total between 0 and 100,000');return}const oldXP=walkXP();let item=todayStep();item.manual=Math.max(item.manual||0,n);await awardSteps();render();if(walkXP()>oldXP)doAnim('victory')}
 async function awardSteps(){let d=todayStep(),newXp=walkXP(),delta=Math.max(0,newXp-(d.awarded||0));if(delta){if(hasCloud()){try{await online.claimSteps(steps())}catch(e){toast('Cloud step save: '+e.message);return}}else localXP(delta,'Fitness');d.awarded=newXp;save();toast('👟 Step milestone! +'+delta+' bonus XP');sound();}else{save()}}
 function motionHandler(e){if(!stepMotionActive||document.visibilityState!=='visible')return;let a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;let magnitude=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);let high=Math.abs(magnitude-9.81)>2;if(high&&!motionHigh&&Date.now()-lastStepPulse>430){lastStepPulse=Date.now();todayStep().motion=Math.min(100000,(todayStep().motion||0)+1);sensorTotal++;if(sensorTotal%25===0){awardSteps();if(page==='steps')render()}}motionHigh=high}
 async function toggleMotion(){if(stepMotionActive){window.removeEventListener('devicemotion',motionHandler);stepMotionActive=false;awardSteps();render();toast('Motion beta stopped');return}if(!window.isSecureContext||typeof DeviceMotionEvent==='undefined'){toast('Motion requires a compatible browser and HTTPS');return}try{if(typeof DeviceMotionEvent.requestPermission==='function'){let p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw Error('Motion permission declined')};stepMotionActive=true;window.addEventListener('devicemotion',motionHandler);toast('Experimental motion steps enabled (keep app open)');render()}catch(e){toast(e.message)}}
-function startAI(){const options=SPEC.filter(x=>x.id!==kin());myBattle={enemy:options[Math.floor(Math.random()*options.length)].id,hp:100,enemyHp:100,guard:false,enemyGuard:false,over:false,log:['A wild rival Kin approaches!']};sound('ding');render()}
-function battleMove(move){if(!myBattle||myBattle.over)return;
- let b=myBattle,dmg=move==='special'?24+Math.floor(Math.random()*12):13+Math.floor(Math.random()*12);
- if(move==='guard'){b.guard=true;b.log.push(spec(kin()).name+' braces behind a shield.')}
- else if(move==='heal'){b.hp=Math.min(100,b.hp+20);b.log.push('Your Kin recovered 20 HP.')}
- else{if(b.enemyGuard){dmg=Math.round(dmg/2);b.enemyGuard=false}b.enemyHp=Math.max(0,b.enemyHp-dmg);b.log.push(`${spec(kin()).name} used ${move==='special'?spec(kin()).move:'Strike'} for ${dmg} damage!`)}
- sound('hit');doAnim('attack');
- if(b.enemyHp<=0){b.over=true;b.log.push('🏆 Victory! Your Kin wins.');if(!hasCloud()){s.wins++;localXP(35,'Battle')}save();render();toast('🏆 Victory!');return}
- let enemyMove=Math.random()<.13?'guard':Math.random()<.13?'heal':Math.random()<.27?'special':'strike';let enemyDmg=enemyMove==='special'?25:14;
- if(enemyMove==='guard'){b.enemyGuard=true;b.log.push('Opponent prepares a guard.')}
- else if(enemyMove==='heal'){b.enemyHp=Math.min(100,b.enemyHp+15);b.log.push('Opponent recovered HP.')}
- else{if(b.guard){enemyDmg=Math.ceil(enemyDmg/2);b.guard=false};b.hp=Math.max(0,b.hp-enemyDmg);b.log.push(`Opponent used ${enemyMove} for ${enemyDmg} damage!`)}
- if(b.hp<=0){b.over=true;b.log.push('Your Kin fell. Try another strategy!');if(!hasCloud())s.losses++;save()}
- render();
+function doArenaVictory(){
+ const img=$('battleOwn')?.querySelector('img.kin-live');if(!img)return;
+ img.src=motionSrc(kin(),'victory');img.dataset.motion='victory';
+ setTimeout(()=>{if(img.isConnected){img.src=motionSrc(kin(),'idle');img.dataset.motion='idle'}},2100);
 }
+function startAI(){battleToken++;battleBusy=false;const options=SPEC.filter(x=>x.id!==kin());myBattle={enemy:options[Math.floor(Math.random()*options.length)].id,hp:100,enemyHp:100,guard:false,enemyGuard:false,over:false,log:['A rival Kin steps into the arena!']};sound('ding');render()}
+async function battleMove(move){
+ if(!myBattle||myBattle.over||battleBusy)return;
+ battleBusy=true;const token=++battleToken;let b=myBattle;
+ document.querySelectorAll('[data-move]').forEach(x=>x.disabled=true);
+ let dmg=move==='special'?24+Math.floor(Math.random()*12):13+Math.floor(Math.random()*12);
+ if(move==='strike'||move==='special'){
+  if(b.enemyGuard){dmg=Math.round(dmg/2);b.enemyGuard=false}
+  b.log.push(`${spec(kin()).name} used ${move==='special'?spec(kin()).move:'Strike'}!`);
+ }else if(move==='guard'){b.guard=true;b.log.push(`${spec(kin()).name} holds a protective stance.`)}
+ else{b.log.push(`${spec(kin()).name} channels a healing aura.`)}
+ playBattleAttack('own',move,dmg);sound(move==='heal'?'feed':'hit');
+ await battleDelay(1120);if(token!==battleToken)return;
+ if(move==='guard'){}else if(move==='heal')b.hp=Math.min(100,b.hp+20);else b.enemyHp=Math.max(0,b.enemyHp-dmg);
+ if(b.enemyHp<=0){b.over=true;b.log.push('🏆 Victory! Your Kin wins.');if(!hasCloud()){s.wins++;localXP(35,'Battle')}save();battleBusy=false;render();doArenaVictory();toast('🏆 Victory!');return}
+ render();
+ await battleDelay(200);if(token!==battleToken)return;
+ const q=Math.random(), enemyMove=q<.14?'guard':q<.28?'heal':q<.52?'special':'strike';let enemyDmg=enemyMove==='special'?25:14;
+ if(enemyMove==='guard'){b.enemyGuard=true;b.log.push('Opponent raises a shield.')}
+ else if(enemyMove==='heal')b.log.push('Opponent casts recovery.')
+ else{if(b.guard){enemyDmg=Math.ceil(enemyDmg/2);b.guard=false}b.log.push(`Opponent used ${enemyMove} for ${enemyDmg} damage!`)}
+ playBattleAttack('enemy',enemyMove,enemyDmg);sound('hit');
+ await battleDelay(1050);if(token!==battleToken)return;
+ if(enemyMove==='heal')b.enemyHp=Math.min(100,b.enemyHp+15);
+ else if(enemyMove==='strike'||enemyMove==='special')b.hp=Math.max(0,b.hp-enemyDmg);
+ if(b.hp<=0){b.over=true;b.log.push('Your Kin fell. Try another strategy!');if(!hasCloud())s.losses++;save()}
+ battleBusy=false;render();
+}
+
 async function duoStart(id){if(hasCloud()){try{await online.duoCreate(id);render();toast('Share the invite code with your friend!')}catch(e){toast(e.message)}}else{localDuo={id,one:false,two:false};render();toast('Local duo started')}}
 async function duoLocal(side){if(!localDuo)return;localDuo[side]=true;if(localDuo.one&&localDuo.two){s.bond+=6;s.food+=1;localXP(70,'Social');log('Duo activity completed: '+DUOS[localDuo.id][0]);toast('🤝 Bond quest completed! +70 XP');localDuo=null}save();render()}
-function chooseKin(){openModal(`<div class="eyebrow">Five ancient powers awaken</div><h2>CHOOSE YOUR KIN</h2><p>Pick your companion. All five have original abilities and personalities.</p><div class="kin-grid">${SPEC.map(k=>`<button class="kin-choice ${kin()===k.id?'selected':''}" data-pick="${k.id}"><img class="portrait" src="assets/${k.id}-portrait.webp" alt="${k.name}, original ${k.type} Kin"><b>${k.name}</b><small>${k.type}</small></button>`).join('')}</div><p class="notice">Changing Kin preserves your current progress during this playtest. Separate creature collections are a future expansion.</p>`)}
+function chooseKin(){openModal(`<div class="eyebrow">Five ancient powers awaken</div><h2>CHOOSE YOUR KIN</h2><p>Pick your companion. All five have original abilities and personalities.</p><div class="kin-grid">${SPEC.map(k=>`<button class="kin-choice ${kin()===k.id?'selected':''}" data-pick="${k.id}">${kinVisual(k.id,'choice-kin')}<b>${k.name}</b><small>${k.type}</small></button>`).join('')}</div><p class="notice">Changing Kin preserves your current progress during this playtest. Separate creature collections are a future expansion.</p>`)}
 function newQuest(){openModal(`<div class="eyebrow">Make healthy living your adventure</div><h2>CRAFT A CUSTOM QUEST</h2><label class="label">Your goal</label><input id="customName" maxlength="55" placeholder="Practice drawing for 30 minutes"><label class="label">Category</label><select id="customCat"><option>Learning</option><option>Fitness</option><option>Home</option><option>Care</option><option>Social</option><option>Creativity</option></select><label class="label">Verification</label><select id="customProof"><option value="check">Private check-in</option><option value="timer">Focus timer</option><option value="photo">Before & after photos</option></select><p class="notice">Custom quests award 25 XP. Online accounts can claim a specific custom quest once daily, up to eight daily quests total.</p><button class="primary wide" data-action="makeQuest">Create Quest ✦</button>`)}
 function backupExport(){const blob=new Blob([JSON.stringify({format:'lifebound-save-v06',data:s},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lifebound-save-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)}
 async function backupImport(f){if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!SPEC.find(k=>k.id===j.data.kin)||!Array.isArray(j.data.qualifyingDays))throw Error('Unrecognized LIFEBOUND save');if(!confirm('Replace your local playtest progress? Cloud data will not be overwritten.'))return;s={...fresh(),...j.data};save();render();toast('Local game restored')}catch(e){toast('Import error: '+e.message)}}
 async function cloudAction(name,cb){try{await cb();render();}catch(e){toast('Online error: '+(e.message||e))}}
 document.addEventListener('click',async e=>{
  const tab=e.target.closest('[data-tab]');if(tab){page=tab.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});return}
+ const switchSpecies=e.target.closest('[data-evo-kin]');if(switchSpecies){evoViewKin=switchSpecies.dataset.evoKin;evoViewForm=1;render();return}
+ const switchForm=e.target.closest('[data-evo-form]');if(switchForm){evoViewForm=Number(switchForm.dataset.evoForm);render();return}
  const quest=e.target.closest('[data-quest]');if(quest){selectQuest(quest.dataset.quest);return}
  const picked=e.target.closest('[data-pick]');if(picked){const id=picked.dataset.pick;s.kin=id;save();if(hasCloud()){try{await online.profileEdit(prog().handle,id)}catch(err){toast(err.message)}}closeModal();render();toast('Welcome, '+spec(id).name+'!');return}
  const duo=e.target.closest('[data-duo]');if(duo){duoStart(duo.dataset.duo);return}
@@ -210,10 +328,11 @@ document.addEventListener('click',async e=>{
  const a=e.target.closest('[data-action]');if(!a)return;
  try{switch(a.dataset.action){
   case 'feed':await feedKin();break;
-  case 'pet':if(hasCloud())await online.care('pet');else{s.happiness=Math.min(100,s.happiness+4);s.bond++}save();render();doAnim('feed');toast('♡ Your Kin feels loved!');sound('feed');break;
-  case 'rest':if(hasCloud())await online.care('rest');else s.energy=Math.min(100,s.energy+20);save();render();toast('☾ Kin rested');break;
+  case 'pet':if(hasCloud())await online.care('pet');else{s.happiness=Math.min(100,s.happiness+4);s.bond++}save();render();doAnim('bond');toast('♡ Your Kin feels loved!');sound('feed');break;
+  case 'rest':if(hasCloud())await online.care('rest');else s.energy=Math.min(100,s.energy+20);save();render();doAnim('rest');toast('☾ Kin rested');break;
   case 'pick':chooseKin();break;
   case 'closeModal':closeModal();break;
+  case 'skipCinema':document.getElementById('evolutionCinema')?.remove();break;
   case 'captureBefore':{
     const shot=photoHash();if(!shot){toast('Grant camera access first');return}photoStart=shot;
     $('captureBtn').dataset.action='captureAfter';$('captureBtn').textContent='📷 Capture AFTER';
@@ -303,9 +422,6 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{if(e.target?.id==='backupInput')backupImport(e.target.files?.[0])});
 $('modal').addEventListener('close',()=>{stopCamera();if(currentTimer){clearInterval(currentTimer);currentTimer=null}});
-function animationLoop(ms){if(ms-lastSpriteFrame>130){lastSpriteFrame=ms;
- for(let id of ['heroKin','focusKin']){let el=$(id);if(!el)continue;const idKin=id==='battleEnemy'?(myBattle?.enemy||'veyra'):kin();el.innerHTML=svgKin(idKin,ms/3500)}
- }requestAnimationFrame(animationLoop)}
-render();requestAnimationFrame(animationLoop);
+render();
 if(online.isConfigured())online.init().then(()=>render()).catch(e=>console.warn('Cloud not yet available',e));
 if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
