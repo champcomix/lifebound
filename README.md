@@ -1,32 +1,14 @@
-# LIFEBOUND — Rise of the Kin
+# LIFEBOUND — GitHub Pages browser game (v0.11)
 
-Free browser edition. Version 1.0.
+## Quick publish (GitHub Pages)
 
-Real life. Real growth. Real power. Raise an original Kin companion by
-completing real-world quests — five Kin to choose from, three evolution
-stages each, full motion animation for every action, feeding and an
-in-game pantry, AI turn-based battles, local pass-and-play battles, duo
-check-ins, custom quests, and JSON backup export/import.
+1. Make a **public** GitHub repository named `lifebound`.
+2. Choose **Add file > Upload files** and upload **all the contents of this directory**, keeping the `assets/` directory structure. Uploading the ZIP itself is **not** enough.
+3. Commit the files to `main`.
+4. Visit **Settings > Pages**. For Build and deployment, select **Deploy from a branch**, branch `main`, folder `/(root)`, then Save.
+5. When publishing finishes, find the link shown on **Settings > Pages**. Open in Safari.
+6. On iPhone: use Safari **Share > Add to Home Screen**.
 
-## Play
+IMPORTANT: Offline/AI battles, care, quests, steps, level unlocks are included. Real two-phone battles, community quests and global leaderboard need an independently created Supabase backend: create a project, run `supabase/schema.sql` using the Supabase SQL Editor, set your public Supabase URL and *publishable/anon* key in `config.js`, and allowlist the GitHub Pages HTTPS URL for authentication. **Never** include service_role/secret keys. The online parts have not been independently deployed or end-to-end tested.
 
-Play it live here: https://champcomix.github.io/lifebound/
-
-Or open `index.html` in any modern browser. No install, no account,
-no cost. On iPhone Safari, tap Share > Add to Home Screen to install
-it — after the first visit it works offline.
-
-## Online play
-
-The live game is connected to its Supabase backend, so players can
-sign in with an email magic link (Profile > Cloud Connection) and play
-real two-player battles and duo challenges with a shared code. Local
-progress still saves in the browser on each device.
-
-## Notes
-
-Playtest build. Photos are processed locally in your browser; this demo
-does not upload them. Camera verification is not fraud-proof, and this
-prototype is not a production verification system. No online
-multiplayer beyond battles and duo check-ins, no cloud saves beyond
-the connected account.
+Backup: if moving to a new domain, first export your existing save from the old game in Profile, then import it at the new URL. Saves from a different domain do not transfer automatically.

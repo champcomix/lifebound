@@ -126,3 +126,12 @@ dialog{border:1px solid #a86bea;border-radius:24px;box-shadow:0 18px 80px #000e;
 @keyframes kinMomentIntro{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:600px){.companion-scene{min-height:133px;padding:7px 12px}.companion-scene-kin{width:42%;height:124px}.companion-scene-kin .kin-live{height:124px}.companion-caption b{font-size:26px}.companion-caption small{font-size:8px}.companion-caption span{font-size:11px}.kin-moment{bottom:85px}}
 @media(prefers-reduced-motion:reduce){#heroKin.scene-walk .kin-stage-wrap,#duoKin .kin-stage-wrap,.kin-moment{animation:none!important}}
+
+/* v0.11: Friend lobby Kin and community quest controls */
+.online-card .kin-stage-wrap{height:140px;width:100%;display:flex;margin:8px auto}
+.online-card .lobby-kin{height:140px;object-fit:contain}
+.duo-kin-pair>div{min-width:0;text-align:center;background:#100b2580;border:1px solid #8b67b35c;border-radius:12px;padding:10px}
+.duo-kin-pair small{display:block;padding-top:6px}
+.quest-actions button[title]{font-size:16px;min-width:32px}
+.battle-moves button:disabled{opacity:.42;filter:saturate(.45);cursor:not-allowed}
+@media(max-width:650px){.online-card .lobby-kin,.online-card .kin-stage-wrap{height:115px}.quest-actions{flex-wrap:wrap;justify-content:flex-end}.battle-moves{grid-template-columns:repeat(2,minmax(0,1fr))}}

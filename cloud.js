@@ -1,7 +1,7 @@
 /* LIFEBOUND online connector. Requires public Supabase project URL and publishable/anon key.
    No service role / secret keys are stored, and battle state is changed only by server-side RPCs. */
 window.Cloud = {
-  client: null, user: null, player: null, activeBattle: null, activeDuo: null, stepToday: null, channel: null,
+  client: null, user: null, player: null, activeBattle: null, activeDuo: null, stepToday: null, channel: null, leaderboard: [], communityQuests: [],
   config() { const a=window.LIFEBOUND_CONFIG||{}; let b={};try{b=JSON.parse(localStorage.getItem('lifebound-cloud-config')||'{}')}catch{};return {...a,...b}},
   isConfigured() { const {url,publishableKey}=this.config();return /^https:\/\/[^/]+\.supabase\.co\/?$/.test(url||'') && !!publishableKey?.trim() },
   async init() {
@@ -15,7 +15,7 @@ window.Cloud = {
       }
       let {data,error}=await this.client.auth.getSession();if(error)throw error;
       this.user=data.session?.user||null;
-      if(this.user) await this.refreshPlayer();
+      if(this.user){await this.refreshPlayer();await Promise.allSettled([this.fetchLeaderboard(),this.fetchCommunity()]);}
       return true;
     } catch(e){this.error=String(e.message||e);return false}
   },
@@ -32,6 +32,10 @@ window.Cloud = {
     return data},
   async profileEdit(handle,kin){if(!this.user)throw Error('Sign in first');const {error}=await this.client.from('players').update({handle,kin}).eq('id',this.user.id);if(error)throw error;return this.refreshPlayer()},
   async rpc(name,params={}) {if(!this.user)throw Error('Sign in first');const {data,error}=await this.client.rpc(name,params);if(error)throw error;return data},
+  async fetchLeaderboard(){if(!this.user)return [];const {data,error}=await this.client.rpc('kin_leaderboard');if(error)throw error;this.leaderboard=data||[];return this.leaderboard},
+  async fetchCommunity(){if(!this.user)return [];const {data,error}=await this.client.from('community_quests').select('id,name,category,mode,created_at').eq('is_visible',true).order('created_at',{ascending:false}).limit(60);if(error)throw error;this.communityQuests=data||[];return this.communityQuests},
+  async publishQuest(name,category,mode){let r=await this.rpc('publish_community_quest',{p_name:name,p_category:category,p_mode:mode});await this.fetchCommunity();return r},
+  async reportQuest(id){await this.rpc('report_community_quest',{p_id:Number(id)});await this.fetchCommunity()},
   async claimQuest(quest,bonus=0){const p=await this.rpc('claim_quest',{p_quest:quest,p_bonus:bonus});this.player=p;return p},
   async claimSteps(steps){const p=await this.rpc('claim_steps',{p_steps:steps});this.player=p;return p},
   async feed(){const p=await this.rpc('feed_kin');this.player=p;return p},

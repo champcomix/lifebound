@@ -1,4 +1,4 @@
-const CACHE='lifebound-living-v10-iphone-publish';
+const CACHE='lifebound-xp-evolution-v11';
 const ASSETS=['./','./index.html','./style.css','./app.js','./cloud.js','./config.js','./manifest.webmanifest','./assets/icon.svg','./assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png','./assets/realm.webp','./assets/roster.webp','./assets/nyxara-action.gif','./assets/longwei-action.gif','./assets/anukhet-action.gif','./assets/veyra-action.gif','./assets/zyphren-action.gif',...['nyxara','longwei','anukhet','veyra','zyphren'].map(k=>'./assets/motion/'+k+'-idle.webp')];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
