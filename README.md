@@ -1,22 +1,28 @@
 # LIFEBOUND — Rise of the Kin
 
-Free browser edition. Playable prototype v0.1.
+Free browser edition. Playtest v0.3.
 
-Real life. Real growth. Real power. Choose a Kin companion — Mosskit,
-Emberoo, or Voltlet — and grow it by building healthy habits in real
-life. Complete daily quests (photo, timer, or private check-in), earn
-XP, evolve your Kin through three stages, and battle in the Rift Arena.
+Real life. Real growth. Real power. Raise an original Kin companion by
+completing real-world quests — five Kin to choose from, three evolution
+stages each, animated idle motion, feeding and an in-game pantry,
+AI turn-based battles, local pass-and-play battles, duo check-ins,
+custom quests, and JSON backup export/import.
 
 ## Play
 
-Open `index.html` in any modern browser, or play it hosted here via
-GitHub Pages. No install, no account, no cost.
+Play it live here: https://champcomix.github.io/lifebound/
+
+Or open `index.html` in any modern browser. No install, no account,
+no cost. On iPhone Safari, tap Share > Add to Home Screen to install
+it — after the first visit it works offline.
 
 Progress is saved only in your browser on that device. Private
 browsing, clearing site data, or changing domains may erase progress.
+Use the in-game JSON backup to keep a copy.
 
 ## Notes
 
-Prototype only. Photos are processed locally in your browser; this demo
-does not upload them. Camera verification is not fraud-proof, and this
-prototype is not a production verification system.
+Experimental playable prototype. Photos are processed locally in your
+browser; this demo does not upload them. Camera verification is not
+fraud-proof, and this prototype is not a production verification
+system. No online multiplayer or cloud saves.
