@@ -163,7 +163,7 @@ dialog{border:1px solid #a86bea;border-radius:24px;box-shadow:0 18px 80px #000e;
 @media(prefers-reduced-motion:reduce){.ambient,.kin-live,.hero-kin,.walk-kin,.celebration,.kin-moment{animation:none!important}html{scroll-behavior:auto}}
 
 </style>
-<title>LIFEBOUND v0.13 — Rise of the Kin</title>
+<title>LIFEBOUND v0.14 — Rise of the Kin</title>
 </head><body>
 <div class="ambient" aria-hidden="true"></div>
 <header class="site-header"><div class="identity"><div class="logo-orb">✧</div><div><div class="logo">LIFE<span>BOUND</span></div><div class="logo-sub">RISE OF THE KIN</div></div></div><div class="header-right"><button id="noticeBtn" class="notice-button" data-action="showNotices" aria-label="Kin messages">🔔<span id="noticeCount"></span></button><span class="online-status" id="netStatus">● Solo mode</span><div id="wallet" class="wallet">✦ Lv 1 <span>·</span> 🪙 100</div></div></header>
@@ -195,6 +195,7 @@ window.Cloud = {
       let {data,error}=await this.client.auth.getSession();if(error)throw error;
       this.user=data.session?.user||null;
       if(this.user){await this.refreshPlayer();await Promise.allSettled([this.fetchLeaderboard(),this.fetchCommunity()]);await this.restoreLobbies();await this.acceptInvites();this.watchCommunity();}
+      else{const _qp=new URLSearchParams(location.search);if(_qp.get('battle')){try{await this.ensureBattleSession();await this.acceptInvites();}catch(e){window.LIFEBOUND_INVITE_MESSAGE='Invite not joined: '+(e.message||e)}}}
       return true;
     } catch(e){this.error=String(e.message||e);return false}
   },
@@ -202,6 +203,18 @@ window.Cloud = {
     if(!this.client && !await this.init())throw Error('Configure Supabase before signing in');
     const {error}=await this.client.auth.signInWithOtp({email,emailRedirectTo:location.origin+location.pathname+location.search});
     if(error)throw error;
+  },
+  async ensureBattleSession() {
+    if(!this.client && !await this.init())throw Error('Configure Supabase before signing in');
+    if(!this.user){
+      const {data,error}=await this.client.auth.signInAnonymously();
+      if(error)throw error;
+      this.user=data.session?.user||data.user||null;
+      if(this.user)await this.refreshPlayer();
+    }
+    if(!this.user||!this.player)throw Error('Could not start a guest session');
+    try{const k=(typeof kin==='function'?kin():null);if(k&&this.player.kin!==k)await this.profileEdit(this.player.handle,k);}catch(e){}
+    return this.user;
   },
   async logout(){await this.client?.auth.signOut();this.user=null;this.player=null;this.activeBattle=null;this.activeDuo=null;this.unwatch();if(this.boardChannel){this.client?.removeChannel(this.boardChannel);this.boardChannel=null}},
   async refreshPlayer(){if(!this.user)return null;let {data,error}=await this.client.rpc('my_player');if(error)throw error;this.player=data;
@@ -547,11 +560,11 @@ function render(){
  scheduleAmbient();
 }
 function renderOnlineBattle(){
- if(!hasCloud())return `<div class="online-card"><b>CONNECT TO BATTLE A FRIEND</b><p>${new URLSearchParams(location.search).has('battle')?'You opened a friend’s invite. Sign in using the same game server to join this battle.':'Connect your online account in Profile to battle a friend on a different phone. AI battles work offline.'}</p><button class="aqua" data-tab="profile">${new URLSearchParams(location.search).has('battle')?'Sign in to accept invite →':'Set up online play →'}</button></div>`;
+ if(!hasCloud()&&online.activeBattle)return `<div class="online-card"><b>CONNECT TO BATTLE A FRIEND</b><p>${new URLSearchParams(location.search).has('battle')?'You opened a friend’s invite. Sign in using the same game server to join this battle.':'Connect your online account in Profile to battle a friend on a different phone. AI battles work offline.'}</p><button class="aqua" data-tab="profile">${new URLSearchParams(location.search).has('battle')?'Sign in to accept invite →':'Set up online play →'}</button></div>`;
  let b=online.activeBattle;
- if(!b)return `<div class="online-card"><p>One player creates a private lobby, the other types the invite code. Just like Core Clash.</p><div class="two"><button data-action="hostBattle" class="primary">➕ Create lobby</button><button data-action="showJoinBattle">🔑 Join lobby</button></div><p class="sub">No Bluetooth required. Both players sign in and use the same online game server.</p></div>`;
+ if(!b)return `<div class="online-card"><p>One player creates a private lobby, the other types the invite code. Just like Core Clash.</p><div class="two"><button data-action="hostBattle" class="primary">➕ Create lobby</button><button data-action="showJoinBattle">🔑 Join lobby</button></div><p class="sub">No Bluetooth required. No sign-in needed — just share the code.</p></div>`;
  let mine=online.user.id===b.host, myhp=mine?b.host_hp:b.guest_hp,otherhp=mine?b.guest_hp:b.host_hp,isTurn=b.next_actor===online.user.id;
- return `<div class="online-card"><div class="panel-title"><h3>${b.status==='waiting'?'Waiting for your friend':b.status==='finished'?'Battle finished':'Battle in progress'}</h3><span class="tinybadge">CODE: ${safe(b.code)}</span></div>${b.status==='waiting'?`<p>Send your friend a tap-to-join link or an eight-character code. They can sign in on their phone and join your real-time battle.</p><div class="actions"><button class="gold" data-action="shareBattle">Share invite</button><button data-action="copyBattle">Copy code</button></div>`:
+ return `<div class="online-card"><div class="panel-title"><h3>${b.status==='waiting'?'Waiting for your friend':b.status==='finished'?'Battle finished':'Battle in progress'}</h3><span class="tinybadge">CODE: ${safe(b.code)}</span></div>${b.status==='waiting'?`<p>Send your friend a tap-to-join link or an eight-character code. They can join on their phone with the code — no sign-in needed.</p><div class="actions"><button class="gold" data-action="shareBattle">Share invite</button><button data-action="copyBattle">Copy code</button></div>`:
  `<div class="two"><div><b>Your Kin · ${safe(spec(mine?b.host_kin:b.guest_kin).name)}</b>${kinVisual(mine?b.host_kin:b.guest_kin,'lobby-kin')}<h3>${myhp} HP</h3>${progressBar(myhp/(100+2*(mine?b.host_level:b.guest_level))*100,'mint')}</div><div><b>Friend's Kin · ${safe(spec(mine?b.guest_kin:b.host_kin).name)}</b>${kinVisual(mine?b.guest_kin:b.host_kin,'lobby-kin')}<h3>${otherhp} HP</h3>${progressBar(otherhp/(100+2*(mine?b.guest_level:b.host_level))*100,'mint')}</div></div><p>${b.status==='finished'?(b.winner===online.user.id?'🏆 Victory! You won.':'Your Kin fought valiantly!'):isTurn?'⚡ YOUR TURN — choose an action':'Waiting for opponent to move…'}</p><div class="battle-moves">${moveButtons('data-online-move',!isTurn||b.status!=='active')}</div>`}
   <div class="actions"><button data-action="sync" class="small">↻ Refresh</button><button data-action="leaveBattle" class="small ghost">Close match view</button></div><div class="combat-log">${(b.events||[]).slice(-5).map(e=>safe(e.text+(e.damage?' −'+e.damage+' HP':''))).join('<br>')||'Invite code ready'}</div></div>`;
 }
@@ -744,11 +757,11 @@ document.addEventListener('click',async e=>{
     let n=parseInt($('goalNum')?.value,10);if(n<500||n>30000||!Number.isInteger(n))return toast('Choose a goal from 500 to 30,000');s.stepGoal=n;if(hasCloud())await online.setStepGoal(n);save();render();toast('Walking goal saved');break;
   }
   case 'startAI':startAI();break;
-  case 'hostBattle':await cloudAction('host',async()=>{await online.battleCreate(kin());toast('Battle created! Share your code')});break;
+  case 'hostBattle':await cloudAction('host',async()=>{await online.ensureBattleSession();await online.battleCreate(kin());toast('Battle created! Share your code')});break;
   case 'showJoinBattle':openModal(`<div class="eyebrow">Online Kin Arena</div><h2>JOIN YOUR FRIEND</h2><p>Enter the eight-character code your friend shared with you.</p><label class="label">Battle invite code</label><input id="battleCode" autocapitalize="characters" maxlength="8" placeholder="A1B2C3D4"><div class="actions"><button class="primary" data-action="joinBattle">⚔ Join battle</button></div>`);break;
   case 'joinBattle':{
     const code=$('battleCode')?.value.trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code))return toast('Enter a valid 8-character code');
-    await cloudAction('join',async()=>{await online.battleJoin(code,kin());closeModal();toast('Your friend’s battle is ready!')});break;
+    await cloudAction('join',async()=>{await online.ensureBattleSession();await online.battleJoin(code,kin());closeModal();toast('Your friend’s battle is ready!')});break;
   }
   case 'shareBattle':{const code=online.activeBattle?.code;if(!code)return;const inviteUrl=new URL(location.href);inviteUrl.searchParams.set('battle',code);inviteUrl.searchParams.delete('duo');const text='Join my LIFEBOUND Kin battle! Code: '+code;if(navigator.share){try{await navigator.share({title:'LIFEBOUND battle',text,url:inviteUrl.href})}catch(e){if(e.name!=='AbortError')toast('Sharing unavailable; use Copy code')}}else{try{await navigator.clipboard.writeText(inviteUrl.href);toast('Invite link copied')}catch{prompt('Copy this invite link',inviteUrl.href)}}break}
   case 'copyBattle':try{await navigator.clipboard.writeText(online.activeBattle.code);toast('Battle code copied')}catch{prompt('Copy this battle code',online.activeBattle.code)}break;
