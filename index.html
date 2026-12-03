@@ -163,7 +163,7 @@ dialog{border:1px solid #a86bea;border-radius:24px;box-shadow:0 18px 80px #000e;
 @media(prefers-reduced-motion:reduce){.ambient,.kin-live,.hero-kin,.walk-kin,.celebration,.kin-moment{animation:none!important}html{scroll-behavior:auto}}
 
 </style>
-<title>LIFEBOUND v0.14 — Rise of the Kin</title>
+<title>LIFEBOUND v0.15 — Rise of the Kin</title>
 </head><body>
 <div class="ambient" aria-hidden="true"></div>
 <header class="site-header"><div class="identity"><div class="logo-orb">✧</div><div><div class="logo">LIFE<span>BOUND</span></div><div class="logo-sub">RISE OF THE KIN</div></div></div><div class="header-right"><button id="noticeBtn" class="notice-button" data-action="showNotices" aria-label="Kin messages">🔔<span id="noticeCount"></span></button><span class="online-status" id="netStatus">● Solo mode</span><div id="wallet" class="wallet">✦ Lv 1 <span>·</span> 🪙 100</div></div></header>
@@ -195,7 +195,7 @@ window.Cloud = {
       let {data,error}=await this.client.auth.getSession();if(error)throw error;
       this.user=data.session?.user||null;
       if(this.user){await this.refreshPlayer();await Promise.allSettled([this.fetchLeaderboard(),this.fetchCommunity()]);await this.restoreLobbies();await this.acceptInvites();this.watchCommunity();}
-      else{const _qp=new URLSearchParams(location.search);if(_qp.get('battle')){try{await this.ensureBattleSession();await this.acceptInvites();}catch(e){window.LIFEBOUND_INVITE_MESSAGE='Invite not joined: '+(e.message||e)}}}
+      else{const _qp=new URLSearchParams(location.search);if(_qp.get('battle')||_qp.get('duo')){try{await this.ensureGuestSession();await this.acceptInvites();}catch(e){window.LIFEBOUND_INVITE_MESSAGE='Invite not joined: '+(e.message||e)}}}
       return true;
     } catch(e){this.error=String(e.message||e);return false}
   },
@@ -204,7 +204,7 @@ window.Cloud = {
     const {error}=await this.client.auth.signInWithOtp({email,emailRedirectTo:location.origin+location.pathname+location.search});
     if(error)throw error;
   },
-  async ensureBattleSession() {
+  async ensureGuestSession() {
     if(!this.client && !await this.init())throw Error('Configure Supabase before signing in');
     if(!this.user){
       const {data,error}=await this.client.auth.signInAnonymously();
@@ -542,7 +542,7 @@ function render(){
  if(page==='duo'){
   html=`<section class="companion-scene duo-scene realm-${safe((hasCloud()?online.activeDuo?.scene:s.duoScene)||'moon')}" aria-label="Your Kin accompanies you on duo adventures"><div class="companion-scene-kin" id="duoKin">${kinVisual(kin(),'quest-companion',stage(),'walk')}</div><div class="companion-caption"><small>✦ ADVENTURE TOGETHER</small><b>${spec(kin()).name}</b><span>Every friendship makes our bond stronger.</span></div></section><div class="panel"><div class="eyebrow">Two friends, one shared adventure</div><h1>KIN BONDS</h1><p>Create a real-world adventure and share an invitation code. When both players check in on their own phones, both earn 2× XP and appear together with their Kin.</p><label class="label" for="duoEnvironment">Choose your adventure realm</label><select id="duoEnvironment" data-change="duoScene">${Object.entries(SCENES).map(([id,name])=>`<option value="${id}" ${s.duoScene===id?'selected':''}>${name}</option>`).join('')}</select><div class="two">${Object.entries(DUOS).map(([id,[title,icon]])=>`<div class="slot"><div style="font-size:36px">${icon}</div><h3>${title}</h3><small>Shared adventure · 2× XP (+140)</small><div class="actions" style="justify-content:center"><button class="small primary" data-duo="${id}">Start</button></div></div>`).join('')}</div></div>
   <section class="panel" style="margin-top:14px"><div class="eyebrow">Adventure status</div><h2>${hasCloud()?'Your online duo':'Local playtest duo'}</h2>${renderDuoStatus()}
-  ${hasCloud()?`<div class="sep"></div><label class="label" for="joinDuoCode">Friend's adventure code</label><div class="setting-row"><input id="joinDuoCode" maxlength="8" placeholder="8-character code"><button data-action="joinDuo" class="aqua">Join</button></div>`:`<p class="notice">For separate phones, connect both players to the same Supabase backend in Profile. Local mode is a shared-device demonstration.</p>`}</section>`;
+  ${`<div class="sep"></div><label class="label" for="joinDuoCode">Friend's adventure code</label><div class="setting-row"><input id="joinDuoCode" maxlength="8" placeholder="8-character code"><button data-action="joinDuo" class="aqua">Join</button></div>`}</section>`;
  }
  if(page==='profile'){
   let cfg=online.config();
@@ -666,7 +666,7 @@ async function battleMove(move){
  battleBusy=false;render();
 }
 
-async function duoStart(id){if(hasCloud()){try{await online.duoCreate(id,s.duoScene);render();toast('Share the invite code with your friend!')}catch(e){toast(e.message)}}else{localDuo={id,scene:s.duoScene,one:false,two:false};render();toast('Local duo started')}}
+async function duoStart(id){if(hasCloud()){try{await online.duoCreate(id,s.duoScene);render();toast('Share the invite code with your friend!')}catch(e){toast(e.message)}}else{try{await online.ensureGuestSession();await online.duoCreate(id,s.duoScene);render();toast('Share the invite code with your friend!')}catch(e){localDuo={id,scene:s.duoScene,one:false,two:false};render();toast('Local duo started')}}}
 async function duoLocal(side){if(!localDuo)return;localDuo[side]=true;if(localDuo.one&&localDuo.two){s.bond+=6;s.food+=1;localXP(140,'Social');log('Duo activity completed: '+DUOS[localDuo.id][0]);toast('🤝 Bond quest completed! +140 XP');localDuo=null}save();render()}
 function chooseKin(){openModal(`<div class="eyebrow">Five ancient powers awaken</div><h2>CHOOSE YOUR KIN</h2><p>Pick your companion. All five have original abilities and personalities.</p><div class="kin-grid">${SPEC.map(k=>`<button class="kin-choice ${kin()===k.id?'selected':''}" data-pick="${k.id}">${kinVisual(k.id,'choice-kin')}<b>${k.name}</b><small>${k.type}</small></button>`).join('')}</div><p class="notice">Changing Kin preserves your current progress during this playtest. Separate creature collections are a future expansion.</p>`)}
 function newQuest(){openModal(`<div class="eyebrow">Make healthy living your adventure</div><h2>CRAFT A CUSTOM QUEST</h2><label class="label">Your goal</label><input id="customName" maxlength="55" placeholder="Practice drawing for 30 minutes"><label class="label">Category</label><select id="customCat"><option>Learning</option><option>Fitness</option><option>Home</option><option>Care</option><option>Social</option><option>Creativity</option></select><label class="label">Verification</label><select id="customProof"><option value="check">Private check-in</option><option value="timer">Focus timer</option><option value="photo">Before & after photos</option></select><label class="label row"><input id="questPublic" type="checkbox" ${hasCloud()?'checked':''}> Share with every LIFEBOUND player (requires cloud account)</label><p class="notice">Each quest awards 25 XP and is capped to prevent farming. Shared quests must be safe and appropriate for everyone; do not include names, locations, or personal information.</p><button class="primary wide" data-action="makeQuest">Create Quest ✦</button>`)}
@@ -757,20 +757,20 @@ document.addEventListener('click',async e=>{
     let n=parseInt($('goalNum')?.value,10);if(n<500||n>30000||!Number.isInteger(n))return toast('Choose a goal from 500 to 30,000');s.stepGoal=n;if(hasCloud())await online.setStepGoal(n);save();render();toast('Walking goal saved');break;
   }
   case 'startAI':startAI();break;
-  case 'hostBattle':await cloudAction('host',async()=>{await online.ensureBattleSession();await online.battleCreate(kin());toast('Battle created! Share your code')});break;
+  case 'hostBattle':await cloudAction('host',async()=>{await online.ensureGuestSession();await online.battleCreate(kin());toast('Battle created! Share your code')});break;
   case 'showJoinBattle':openModal(`<div class="eyebrow">Online Kin Arena</div><h2>JOIN YOUR FRIEND</h2><p>Enter the eight-character code your friend shared with you.</p><label class="label">Battle invite code</label><input id="battleCode" autocapitalize="characters" maxlength="8" placeholder="A1B2C3D4"><div class="actions"><button class="primary" data-action="joinBattle">⚔ Join battle</button></div>`);break;
   case 'joinBattle':{
     const code=$('battleCode')?.value.trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code))return toast('Enter a valid 8-character code');
-    await cloudAction('join',async()=>{await online.ensureBattleSession();await online.battleJoin(code,kin());closeModal();toast('Your friend’s battle is ready!')});break;
+    await cloudAction('join',async()=>{await online.ensureGuestSession();await online.battleJoin(code,kin());closeModal();toast('Your friend’s battle is ready!')});break;
   }
   case 'shareBattle':{const code=online.activeBattle?.code;if(!code)return;const inviteUrl=new URL(location.href);inviteUrl.searchParams.set('battle',code);inviteUrl.searchParams.delete('duo');const text='Join my LIFEBOUND Kin battle! Code: '+code;if(navigator.share){try{await navigator.share({title:'LIFEBOUND battle',text,url:inviteUrl.href})}catch(e){if(e.name!=='AbortError')toast('Sharing unavailable; use Copy code')}}else{try{await navigator.clipboard.writeText(inviteUrl.href);toast('Invite link copied')}catch{prompt('Copy this invite link',inviteUrl.href)}}break}
   case 'copyBattle':try{await navigator.clipboard.writeText(online.activeBattle.code);toast('Battle code copied')}catch{prompt('Copy this battle code',online.activeBattle.code)}break;
   case 'leaveBattle':online.activeBattle=null;online.unwatch('battles');render();break;
-  case 'checkDuo':await cloudAction('check-in',async()=>{await online.duoCheck();if(online.activeDuo.status==='finished'){await online.refreshPlayer();toast('🤝 Duo complete! +140 XP')}});break;
+  case 'checkDuo':await cloudAction('check-in',async()=>{await online.ensureGuestSession();await online.duoCheck();if(online.activeDuo.status==='finished'){await online.refreshPlayer();toast('🤝 Duo complete! +140 XP')}});break;
   case 'copyDuo':{const code=online.activeDuo?.code;if(!code)return;const u=new URL(location.href);u.searchParams.set('duo',code);u.searchParams.delete('battle');try{await navigator.clipboard.writeText(u.href);toast('Duo invite link copied')}catch{prompt('Copy duo invite link',u.href)}break;}
   case 'joinDuo':{
     let c=$('joinDuoCode')?.value.trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(c))return toast('Enter the 8-character invite code');
-    await cloudAction('join duo',async()=>{await online.duoJoin(c);toast('You joined the adventure')});break;
+    await cloudAction('join duo',async()=>{await online.ensureGuestSession();await online.duoJoin(c);toast('You joined the adventure')});break;
   }
   case 'localCheck1':duoLocal('one');break;
   case 'localCheck2':duoLocal('two');break;
